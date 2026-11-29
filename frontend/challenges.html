@@ -4,18 +4,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>Daily Challenges | TypeMaster</title>
 
     <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
     <link rel="stylesheet" href="dashboard.css">
     <link rel="stylesheet" href="challenges.css">
 </head>
+
 <body>
 
 <div class="dashboard-layout">
 
-    <!-- Sidebar -->
     <aside class="sidebar">
+
         <div class="sidebar-brand">
             <h2>TypeMaster</h2>
             <span>Typing Platform</span>
@@ -36,9 +38,9 @@
             <a href="account.html#settings">Account Settings</a>
             <button id="logoutBtn" class="logout-btn">Logout</button>
         </div>
+
     </aside>
 
-    <!-- Main Content -->
     <main class="main-content">
 
         <header class="dashboard-header">
@@ -48,17 +50,17 @@
             </div>
         </header>
 
-        <!-- Introduction -->
         <section class="challenges-intro">
             <span class="challenge-badge">DAILY MISSION</span>
+
             <h2>Today's Typing Challenge</h2>
+
             <p>
                 Take on a new typing mission every day.
                 Build consistency and track your progress.
             </p>
         </section>
 
-        <!-- Overview -->
         <section class="challenge-overview">
 
             <div class="overview-card">
@@ -78,7 +80,6 @@
 
         </section>
 
-        <!-- Today's Challenge -->
         <section class="daily-challenge-card">
 
             <div class="challenge-heading">
@@ -125,7 +126,6 @@
 
         </section>
 
-        <!-- Challenge History -->
         <section class="challenge-history">
             <h2>Your Challenge History</h2>
 
@@ -134,7 +134,6 @@
             </div>
         </section>
 
-        <!-- Information -->
         <section class="challenge-info">
             <h2>How It Works</h2>
 
@@ -147,19 +146,21 @@
         </section>
 
     </main>
+
 </div>
+
+<script src="auth.js"></script>
+<script src="challenges.js"></script>
 
 <script>
     const logoutBtn = document.getElementById("logoutBtn");
 
-    logoutBtn.addEventListener("click", () => {
-        sessionStorage.removeItem("typemaster_token");
-        window.location.href = "account.html";
-    });
+    if (logoutBtn) {
+        logoutBtn.addEventListener("click", () => {
+            window.TypeMasterAuth.logout();
+        });
+    }
 </script>
-
-<script src="auth.js"></script>
-<script src="challenges.js"></script>
 
 </body>
 </html>
