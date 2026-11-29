@@ -1,30 +1,17 @@
-
 // =============================================
 // TYPEMASTER - TYPING SPEED TEST PLATFORM
 // =============================================
 
-// Use the same domain for frontend and backend
 const API_URL = "";
 
 // =============================================
-// AUTHENTICATION STORAGE
+// AUTHENTICATION CHECK
 // =============================================
 
-function getAuthToken() {
-    const token =
-        localStorage.getItem("typemaster_token") ||
-        sessionStorage.getItem("typemaster_token");
-
-    if (token) {
-        localStorage.setItem("typemaster_token", token);
-    }
-
-    return token;
-}
-
-function clearAuthToken() {
-    localStorage.removeItem("typemaster_token");
-    sessionStorage.removeItem("typemaster_token");
+if (!window.TypeMasterAuth) {
+    throw new Error(
+        "TypeMaster authentication helper is missing. Load auth.js before app.js."
+    );
 }
 
 // =============================================
@@ -218,15 +205,6 @@ function resetTest() {
 
 async function saveTypingTestResult(stats) {
 
-    const token = getAuthToken();
-
-    if (!token) {
-        return {
-            success: false,
-            message: "Log in to save this result to your account."
-        };
-    }
-
     const language =
         languageNames[languageSelect.value] || "English";
 
@@ -237,31 +215,29 @@ async function saveTypingTestResult(stats) {
 
     try {
 
-        const response = await fetch(`${API_URL}/api/typing-tests`, {
+        const response = await window.TypeMasterAuth.authFetch(
+            `${API_URL}/api/typing-tests`,
+            {
+                method: "POST",
 
-            method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
 
-            headers: {
-                "Content-Type": "application/json",
-                "Authorization": `Bearer ${token}`
-            },
-
-            body: JSON.stringify({
-                wpm: stats.wpm,
-                accuracy: stats.accuracy,
-                duration_seconds: durationSeconds,
-                language: language
-            })
-
-        });
+                body: JSON.stringify({
+                    wpm: stats.wpm,
+                    accuracy: stats.accuracy,
+                    duration_seconds: durationSeconds,
+                    language: language
+                })
+            }
+        );
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
 
             if (response.status === 401) {
-                clearAuthToken();
-
                 return {
                     success: false,
                     message: "Your session expired. Please log in again."
@@ -351,7 +327,14 @@ function startTest() {
 
     timer = setInterval(function () {
 
-        timeLeft--;
+        const elapsedSeconds = Math.floor(
+            (Date.now() - startTime) / 1000
+        );
+
+        timeLeft = Math.max(
+            0,
+            Number(timeSelect.value) - elapsedSeconds
+        );
 
         timerElement.textContent = timeLeft;
 
@@ -361,7 +344,7 @@ function startTest() {
             endTest();
         }
 
-    }, 1000);
+    }, 250);
 }
 
 // =============================================
