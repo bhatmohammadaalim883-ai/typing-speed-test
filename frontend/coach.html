@@ -4,18 +4,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
     <title>AI Typing Coach | TypeMaster</title>
 
     <link rel="icon" type="image/svg+xml" href="favicon.svg?v=2">
     <link rel="stylesheet" href="dashboard.css">
     <link rel="stylesheet" href="coach.css">
 </head>
+
 <body>
 
 <div class="dashboard-layout">
 
     <!-- Sidebar -->
     <aside class="sidebar">
+
         <div class="sidebar-brand">
             <h2>TypeMaster</h2>
             <span>Typing Platform</span>
@@ -36,6 +39,7 @@
             <a href="account.html#settings">Account Settings</a>
             <button id="logoutBtn" class="logout-btn">Logout</button>
         </div>
+
     </aside>
 
     <!-- Main Content -->
@@ -50,7 +54,9 @@
 
         <section class="coach-intro">
             <span class="coach-tag">PERSONAL TYPING COACH</span>
+
             <h2>Your Personal Typing Coach</h2>
+
             <p>
                 Analyse your typing performance and receive personalised
                 suggestions to improve your speed and accuracy.
@@ -58,6 +64,7 @@
         </section>
 
         <section class="coach-card">
+
             <div class="coach-section-heading">
                 <h2>Typing Performance Analysis</h2>
                 <p>Enter your latest typing test results below.</p>
@@ -67,6 +74,7 @@
 
                 <div class="coach-input-group">
                     <label for="wpm">Typing Speed (WPM)</label>
+
                     <input
                         type="number"
                         id="wpm"
@@ -80,6 +88,7 @@
 
                 <div class="coach-input-group">
                     <label for="accuracy">Accuracy (%)</label>
+
                     <input
                         type="number"
                         id="accuracy"
@@ -93,6 +102,7 @@
 
                 <div class="coach-input-group">
                     <label for="duration">Test Duration</label>
+
                     <select id="duration" required>
                         <option value="15">15 seconds</option>
                         <option value="30" selected>30 seconds</option>
@@ -107,12 +117,15 @@
                 </button>
 
             </form>
+
         </section>
 
         <section class="coach-results" id="coachResults" hidden>
+
             <h2>Your Typing Analysis</h2>
 
             <div class="coach-stats">
+
                 <div class="coach-stat">
                     <span>Speed</span>
                     <strong id="resultWpm">0</strong>
@@ -123,6 +136,7 @@
                     <span>Accuracy</span>
                     <strong id="resultAccuracy">0%</strong>
                 </div>
+
             </div>
 
             <div class="coach-feedback">
@@ -139,10 +153,12 @@
                 <h3>Your Next Practice Goal</h3>
                 <p id="practiceGoal"></p>
             </div>
+
         </section>
 
         <section class="coach-note">
             <h3>Remember</h3>
+
             <p>
                 Consistent practice and accurate typing are more important
                 than speed alone.
@@ -150,19 +166,25 @@
         </section>
 
     </main>
+
 </div>
 
+<!-- Shared Authentication -->
+<script src="auth.js"></script>
+
+<!-- AI Typing Coach -->
+<script src="coach.js"></script>
+
+<!-- Secure Logout -->
 <script>
     const logoutBtn = document.getElementById("logoutBtn");
 
-    logoutBtn.addEventListener("click", () => {
-        localStorage.removeItem("typemaster_token");
-        sessionStorage.removeItem("typemaster_token");
-        window.location.href = "account.html";
-    });
+    if (logoutBtn) {
+        logoutBtn.addEventListener("click", () => {
+            window.TypeMasterAuth.logout();
+        });
+    }
 </script>
-
-<script src="coach.js"></script>
 
 </body>
 </html>
