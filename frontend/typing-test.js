@@ -1,30 +1,8 @@
-
 // ======================================
 // TYPEMASTER TYPING TEST SYSTEM
 // ======================================
 
 const API_URL = "";
-
-// ======================================
-// AUTHENTICATION STORAGE
-// ======================================
-
-function getAuthToken() {
-    const token =
-        localStorage.getItem("typemaster_token") ||
-        sessionStorage.getItem("typemaster_token");
-
-    if (token) {
-        localStorage.setItem("typemaster_token", token);
-    }
-
-    return token;
-}
-
-function clearAuthToken() {
-    localStorage.removeItem("typemaster_token");
-    sessionStorage.removeItem("typemaster_token");
-}
 
 // ======================================
 // 1. CHALLENGE MODE CONFIGURATION
@@ -137,6 +115,7 @@ function makeWordPassage(count) {
         { length: count },
         (_, i) => words[i % words.length]
     ).join(" ");
+
 }
 
 // ======================================
@@ -321,13 +300,11 @@ function resetTest() {
 
 async function saveResult(stats) {
 
-    const token = getAuthToken();
-
-    if (!token) {
+    if (!window.TypeMasterAuth) {
 
         return {
             success: false,
-            message: "Log in to save this result to your account.",
+            message: "Authentication system is unavailable. Please refresh the page.",
             testId: null
         };
 
@@ -335,14 +312,13 @@ async function saveResult(stats) {
 
     try {
 
-        const response = await fetch(
+        const response = await TypeMasterAuth.authFetch(
             `${API_URL}/api/typing-tests`,
             {
                 method: "POST",
 
                 headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
+                    "Content-Type": "application/json"
                 },
 
                 body: JSON.stringify({
@@ -358,11 +334,9 @@ async function saveResult(stats) {
 
         if (response.status === 401) {
 
-            clearAuthToken();
-
             return {
                 success: false,
-                message: "Your login session expired. Please log in again.",
+                message: "Your login session has expired. Please log in again.",
                 testId: null
             };
 
@@ -405,9 +379,7 @@ async function saveResult(stats) {
 
 async function completeDailyChallenge(testId) {
 
-    const token = getAuthToken();
-
-    if (!token || !testId) {
+    if (!testId || !window.TypeMasterAuth) {
 
         return {
             success: false,
@@ -418,14 +390,13 @@ async function completeDailyChallenge(testId) {
 
     try {
 
-        const response = await fetch(
+        const response = await TypeMasterAuth.authFetch(
             `${API_URL}/api/challenges/complete`,
             {
                 method: "POST",
 
                 headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": `Bearer ${token}`
+                    "Content-Type": "application/json"
                 },
 
                 body: JSON.stringify({
@@ -438,11 +409,9 @@ async function completeDailyChallenge(testId) {
 
         if (response.status === 401) {
 
-            clearAuthToken();
-
             return {
                 success: false,
-                message: "Your login session expired. Please log in again."
+                message: "Your login session has expired. Please log in again."
             };
 
         }
