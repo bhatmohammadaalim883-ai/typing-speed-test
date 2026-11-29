@@ -1,28 +1,20 @@
 
+// ======================================
+// TYPEMASTER DAILY CHALLENGES
+// ======================================
+
 document.addEventListener("DOMContentLoaded", async () => {
 
-    // Same-origin backend connection
     const API_URL = "";
 
     // ======================================
-    // AUTHENTICATION STORAGE
+    // CHECK SHARED AUTHENTICATION
     // ======================================
 
-    function getAuthToken() {
-        const token =
-            localStorage.getItem("typemaster_token") ||
-            sessionStorage.getItem("typemaster_token");
-
-        if (token) {
-            localStorage.setItem("typemaster_token", token);
-        }
-
-        return token;
-    }
-
-    function clearAuthToken() {
-        localStorage.removeItem("typemaster_token");
-        sessionStorage.removeItem("typemaster_token");
+    if (!window.TypeMasterAuth) {
+        throw new Error(
+            "TypeMasterAuth is missing. Load auth.js before challenges.js."
+        );
     }
 
     // ======================================
@@ -43,44 +35,70 @@ document.addEventListener("DOMContentLoaded", async () => {
     const currentStreak = document.getElementById("currentStreak");
     const historyList = document.getElementById("historyList");
 
-    const token = getAuthToken();
-
     let todayChallenge = null;
     let challengeDate = null;
 
-    if (!token) {
-        showLoginMessage();
+    // ======================================
+    // CHECK REQUIRED ELEMENTS
+    // ======================================
+
+    if (
+        !startButton ||
+        !challengeTitle ||
+        !challengeDescription ||
+        !challengePoints ||
+        !targetWpm ||
+        !targetAccuracy ||
+        !targetDuration ||
+        !challengeStatus ||
+        !completedCount ||
+        !totalPoints ||
+        !currentStreak ||
+        !historyList
+    ) {
+        console.error("Some daily challenge HTML elements are missing.");
         return;
     }
+
+    // ======================================
+    // LOAD DAILY CHALLENGES
+    // ======================================
 
     startButton.disabled = true;
     startButton.textContent = "Loading Challenge...";
 
     try {
 
-        const response = await fetch(`${API_URL}/api/challenges/me`, {
-            method: "GET",
-            headers: {
-                "Authorization": `Bearer ${token}`
+        // Shared authentication automatically refreshes
+        // an expired access token when possible.
+        const response = await TypeMasterAuth.authFetch(
+            `${API_URL}/api/challenges/me`,
+            {
+                method: "GET"
             }
-        });
+        );
 
         if (response.status === 401) {
-            clearAuthToken();
-            showLoginMessage("Your login session has expired. Please log in again.");
+            showLoginMessage(
+                "Your login session has expired. Please log in again."
+            );
             return;
         }
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-            throw new Error(data.message || "Could not load challenges.");
+            throw new Error(
+                data.message || "Could not load challenges."
+            );
         }
 
         todayChallenge = data.challenge;
 
         if (!todayChallenge) {
-            throw new Error("Today's challenge was not returned by the server.");
+            throw new Error(
+                "Today's challenge was not returned by the server."
+            );
         }
 
         challengeDate =
@@ -104,6 +122,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         startButton.textContent = "Challenge Unavailable";
 
     }
+
+    // ======================================
+    // START CHALLENGE
+    // ======================================
 
     startButton.addEventListener("click", () => {
 
@@ -252,7 +274,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             messageText ||
             "Your challenge progress is connected to your account.";
 
-        startButton.disabled = true;
+        startButton.disabled = false;
 
         startButton.textContent = "Login to Continue";
 
@@ -293,3 +315,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
 });
+
+console.log("TypeMaster daily challenges initialized!");
+
