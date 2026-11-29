@@ -1,10 +1,10 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0B1020">
+
     <title>Practice Zone | TypeMaster</title>
 
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -16,6 +16,7 @@
 <div class="dashboard-container">
 
     <aside class="sidebar">
+
         <div class="logo">TypeMaster</div>
 
         <nav>
@@ -30,6 +31,7 @@
         </nav>
 
         <button id="logoutBtn" class="logout-btn">Logout</button>
+
     </aside>
 
     <main class="main-content">
@@ -90,18 +92,19 @@
 
 </div>
 
+<!-- Authentication must load first -->
+<script src="auth.js"></script>
+
+<!-- Practice functionality -->
 <script src="practice.js"></script>
 
+<!-- Logout -->
 <script>
     const logoutButton = document.getElementById("logoutBtn");
 
     if (logoutButton) {
         logoutButton.addEventListener("click", () => {
-
-            localStorage.removeItem("typemaster_token");
-            sessionStorage.removeItem("typemaster_token");
-
-            window.location.href = "account.html";
+            window.TypeMasterAuth.logout();
         });
     }
 </script>
