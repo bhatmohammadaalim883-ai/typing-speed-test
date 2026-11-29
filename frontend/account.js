@@ -25,33 +25,13 @@ const registerSubmit = document.getElementById("registerSubmit");
 const logoutButton = document.getElementById("logoutButton");
 
 // ======================================
-// AUTHENTICATION STORAGE
+// CHECK SHARED AUTHENTICATION SYSTEM
 // ======================================
 
-function getAuthToken() {
-    const token =
-        localStorage.getItem("typemaster_token") ||
-        sessionStorage.getItem("typemaster_token");
-
-    if (token) {
-        localStorage.setItem("typemaster_token", token);
-        sessionStorage.setItem("typemaster_token", token);
-    }
-
-    return token;
-}
-
-function saveAuthToken(token) {
-    localStorage.setItem("typemaster_token", token);
-
-    // Temporary compatibility with other pages
-    // while their storage is being updated.
-    sessionStorage.setItem("typemaster_token", token);
-}
-
-function clearAuthToken() {
-    localStorage.removeItem("typemaster_token");
-    sessionStorage.removeItem("typemaster_token");
+if (!window.TypeMasterAuth) {
+    throw new Error(
+        "TypeMasterAuth is missing. Load auth.js before account.js."
+    );
 }
 
 // ======================================
@@ -125,13 +105,21 @@ document.querySelectorAll(".password-toggle").forEach(button => {
 // REGISTER NEW USER
 // ======================================
 
-registerForm.addEventListener("submit", async (event) => {
+registerForm.addEventListener("submit", async event => {
     event.preventDefault();
     clearMessages();
 
-    const username = document.getElementById("registerUsername").value.trim();
-    const email = document.getElementById("registerEmail").value.trim();
-    const password = document.getElementById("registerPassword").value;
+    const username = document
+        .getElementById("registerUsername")
+        .value.trim();
+
+    const email = document
+        .getElementById("registerEmail")
+        .value.trim();
+
+    const password = document
+        .getElementById("registerPassword")
+        .value;
 
     if (!/^[a-z0-9_]{3,20}$/i.test(username)) {
         showMessage(
@@ -160,6 +148,7 @@ registerForm.addEventListener("submit", async (event) => {
     try {
         const response = await fetch(`${API_URL}/api/auth/register`, {
             method: "POST",
+            credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json"
             },
@@ -206,12 +195,17 @@ registerForm.addEventListener("submit", async (event) => {
 // LOGIN EXISTING USER
 // ======================================
 
-loginForm.addEventListener("submit", async (event) => {
+loginForm.addEventListener("submit", async event => {
     event.preventDefault();
     clearMessages();
 
-    const email = document.getElementById("loginEmail").value.trim();
-    const password = document.getElementById("loginPassword").value;
+    const email = document
+        .getElementById("loginEmail")
+        .value.trim();
+
+    const password = document
+        .getElementById("loginPassword")
+        .value;
 
     loginSubmit.disabled = true;
     loginSubmit.textContent = "Logging In...";
@@ -219,6 +213,7 @@ loginForm.addEventListener("submit", async (event) => {
     try {
         const response = await fetch(`${API_URL}/api/auth/login`, {
             method: "POST",
+            credentials: "same-origin",
             headers: {
                 "Content-Type": "application/json"
             },
@@ -240,7 +235,9 @@ loginForm.addEventListener("submit", async (event) => {
             );
         }
 
-        saveAuthToken(data.token);
+        // Save the access token through shared authentication.
+        // The server sets the refresh token as an HttpOnly cookie.
+        TypeMasterAuth.saveToken(data.token);
 
         await loadUserProfile(true);
 
@@ -262,30 +259,36 @@ loginForm.addEventListener("submit", async (event) => {
 // ======================================
 
 async function loadUserProfile(redirectToDashboard = false) {
-    const token = getAuthToken();
-
-    if (!token) return;
-
     try {
-        const response = await fetch(`${API_URL}/api/auth/me`, {
-            method: "GET",
-            headers: {
-                "Authorization": `Bearer ${token}`
+        // authFetch automatically attempts refresh when
+        // no access token is available or the token expires.
+        const response = await TypeMasterAuth.authFetch(
+            `${API_URL}/api/auth/me`,
+            {
+                method: "GET"
             }
-        });
+        );
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
             if (response.status === 401) {
-                clearAuthToken();
+                TypeMasterAuth.clearToken();
+
+                profileSection.classList.add("hidden");
+                document.querySelector(".account-tabs")
+                    .classList.remove("hidden");
+
                 showLoginForm();
 
-                showMessage(
-                    loginMessage,
-                    "Your session has expired. Please log in again.",
-                    "error"
-                );
+                if (redirectToDashboard) {
+                    showMessage(
+                        loginMessage,
+                        "Login was unsuccessful. Please try again.",
+                        "error"
+                    );
+                }
+
                 return;
             }
 
@@ -338,23 +341,10 @@ function displayUserProfile(user) {
 // LOGOUT
 // ======================================
 
-logoutButton.addEventListener("click", () => {
-    clearAuthToken();
-
-    profileSection.classList.add("hidden");
-
-    document.querySelector(".account-tabs").classList.remove("hidden");
-
-    loginForm.reset();
-    registerForm.reset();
-
-    showLoginForm();
-
-    showMessage(
-        loginMessage,
-        "You have successfully logged out.",
-        "success"
-    );
+logoutButton.addEventListener("click", async () => {
+    // Shared logout revokes the refresh session,
+    // clears stored access tokens and redirects to account.html.
+    await TypeMasterAuth.logout();
 });
 
 // ======================================
