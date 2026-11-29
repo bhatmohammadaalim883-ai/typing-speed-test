@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const dotenv = require("dotenv");
 const path = require("path");
+const crypto = require("crypto");
 const { Pool } = require("pg");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -17,6 +18,10 @@ const PORT = process.env.PORT || 5000;
 const JWT_SECRET = process.env.JWT_SECRET;
 const FRONTEND_DIR = path.join(__dirname, "../frontend");
 
+const REFRESH_COOKIE = "typemaster_refresh";
+const REFRESH_DAYS = 30;
+const REFRESH_COOKIE_MAX_AGE = REFRESH_DAYS * 24 * 60 * 60 * 1000;
+
 if (!JWT_SECRET || !process.env.DATABASE_URL) {
     console.error("Missing JWT_SECRET or DATABASE_URL.");
     process.exit(1);
@@ -29,7 +34,6 @@ if (!JWT_SECRET || !process.env.DATABASE_URL) {
 app.use(cors());
 app.use(express.json({ limit: "10kb" }));
 
-// Serve frontend files
 app.use(express.static(FRONTEND_DIR));
 
 // =====================================
@@ -66,6 +70,128 @@ const loginLimiter = rateLimit({
         message: "Too many login attempts. Try again later."
     }
 });
+
+const refreshLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        success: false,
+        message: "Too many refresh attempts. Try again later."
+    }
+});
+
+// =====================================
+// Refresh Token Helpers
+// =====================================
+
+function createRefreshToken() {
+    return crypto.randomBytes(48).toString("base64url");
+}
+
+function hashRefreshToken(token) {
+    return crypto
+        .createHash("sha256")
+        .update(token)
+        .digest("hex");
+}
+
+function createAccessToken(userId) {
+    return jwt.sign(
+        {},
+        JWT_SECRET,
+        {
+            subject: String(userId),
+            expiresIn: "1h",
+            issuer: "typemaster-api",
+            audience: "typemaster-users",
+            algorithm: "HS256"
+        }
+    );
+}
+
+function createRefreshCookie(token) {
+    return [
+        `${REFRESH_COOKIE}=${token}`,
+        "HttpOnly",
+        "Secure",
+        "SameSite=Strict",
+        "Path=/api/auth",
+        `Max-Age=${REFRESH_DAYS * 24 * 60 * 60}`
+    ].join("; ");
+}
+
+function clearRefreshCookie() {
+    return [
+        `${REFRESH_COOKIE}=`,
+        "HttpOnly",
+        "Secure",
+        "SameSite=Strict",
+        "Path=/api/auth",
+        "Max-Age=0"
+    ].join("; ");
+}
+
+function getRefreshCookie(req) {
+    const cookies = req.headers.cookie || "";
+
+    const cookie = cookies
+        .split(";")
+        .map(value => value.trim())
+        .find(value => value.startsWith(`${REFRESH_COOKIE}=`));
+
+    return cookie
+        ? cookie.substring(REFRESH_COOKIE.length + 1)
+        : null;
+}
+
+function validateSameOrigin(req, res) {
+    const origin = req.get("origin");
+    const host = req.get("host");
+    const fetchSite = req.get("sec-fetch-site");
+
+    if (!origin || !host) {
+        res.status(403).json({
+            success: false,
+            message: "Invalid request origin."
+        });
+
+        return false;
+    }
+
+    try {
+        const originHost = new URL(origin).host;
+
+        if (originHost !== host) {
+            res.status(403).json({
+                success: false,
+                message: "Cross-origin requests are not allowed."
+            });
+
+            return false;
+        }
+
+    } catch {
+        res.status(403).json({
+            success: false,
+            message: "Invalid request origin."
+        });
+
+        return false;
+    }
+
+    if (fetchSite && fetchSite !== "same-origin") {
+        res.status(403).json({
+            success: false,
+            message: "Cross-site requests are not allowed."
+        });
+
+        return false;
+    }
+
+    return true;
+}
 
 // =====================================
 // Daily Challenge Definitions
@@ -231,6 +357,38 @@ async function initializeDatabase() {
         ON daily_challenge_completions(user_id, challenge_date DESC);
     `);
 
+    // Refresh-token sessions
+    await pool.query(`
+        CREATE TABLE IF NOT EXISTS refresh_sessions (
+            id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+            user_id BIGINT NOT NULL
+                REFERENCES users(id) ON DELETE CASCADE,
+
+            family_id UUID NOT NULL,
+
+            token_hash CHAR(64) NOT NULL UNIQUE,
+
+            expires_at TIMESTAMPTZ NOT NULL,
+
+            revoked_at TIMESTAMPTZ,
+
+            replaced_by_hash CHAR(64),
+
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+    `);
+
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_refresh_sessions_user
+        ON refresh_sessions(user_id);
+    `);
+
+    await pool.query(`
+        CREATE INDEX IF NOT EXISTS idx_refresh_sessions_family
+        ON refresh_sessions(family_id);
+    `);
+
     console.log("All TypeMaster database tables initialized.");
 }
 
@@ -303,7 +461,9 @@ app.get("/api/db-health", async (req, res) => {
                 to_regclass('public.users') AS users_table,
                 to_regclass('public.typing_tests') AS typing_tests_table,
                 to_regclass('public.daily_challenge_completions')
-                    AS challenges_table
+                    AS challenges_table,
+                to_regclass('public.refresh_sessions')
+                    AS refresh_sessions_table
         `);
 
         res.json({
@@ -315,6 +475,9 @@ app.get("/api/db-health", async (req, res) => {
             ),
             challenges_table_created: Boolean(
                 result.rows[0].challenges_table
+            ),
+            refresh_sessions_table_created: Boolean(
+                result.rows[0].refresh_sessions_table
             )
         });
 
@@ -468,22 +631,36 @@ app.post(
                 });
             }
 
-            const token = jwt.sign(
-                {},
-                JWT_SECRET,
-                {
-                    subject: String(user.id),
-                    expiresIn: "1h",
-                    issuer: "typemaster-api",
-                    audience: "typemaster-users",
-                    algorithm: "HS256"
-                }
+            const accessToken = createAccessToken(user.id);
+            const refreshToken = createRefreshToken();
+            const tokenHash = hashRefreshToken(refreshToken);
+            const familyId = crypto.randomUUID();
+
+            await pool.query(
+                `INSERT INTO refresh_sessions
+                    (user_id, family_id, token_hash, expires_at)
+                 VALUES (
+                    $1,
+                    $2,
+                    $3,
+                    NOW() + INTERVAL '30 days'
+                 )`,
+                [
+                    user.id,
+                    familyId,
+                    tokenHash
+                ]
             );
 
-            res.json({
+            res.setHeader(
+                "Set-Cookie",
+                createRefreshCookie(refreshToken)
+            );
+
+            return res.json({
                 success: true,
                 message: "Login successful!",
-                token,
+                token: accessToken,
                 expiresIn: "1h",
                 user: {
                     id: String(user.id),
@@ -502,6 +679,201 @@ app.post(
         }
     }
 );
+
+// =====================================
+// Refresh Access Token
+// =====================================
+
+app.post(
+    "/api/auth/refresh",
+    refreshLimiter,
+    async (req, res) => {
+
+        if (!validateSameOrigin(req, res)) {
+            return;
+        }
+
+        const refreshToken = getRefreshCookie(req);
+
+        if (!refreshToken) {
+            res.setHeader("Set-Cookie", clearRefreshCookie());
+
+            return res.status(401).json({
+                success: false,
+                message: "Refresh session not found."
+            });
+        }
+
+        const tokenHash = hashRefreshToken(refreshToken);
+        const client = await pool.connect();
+
+        try {
+            await client.query("BEGIN");
+
+            const result = await client.query(
+                `SELECT *
+                 FROM refresh_sessions
+                 WHERE token_hash = $1
+                 FOR UPDATE`,
+                [tokenHash]
+            );
+
+            if (result.rows.length === 0) {
+                await client.query("ROLLBACK");
+
+                res.setHeader("Set-Cookie", clearRefreshCookie());
+
+                return res.status(401).json({
+                    success: false,
+                    message: "Invalid refresh session."
+                });
+            }
+
+            const session = result.rows[0];
+
+            // A previously rotated token has been reused.
+            if (session.revoked_at) {
+                await client.query(
+                    `UPDATE refresh_sessions
+                     SET revoked_at = COALESCE(revoked_at, NOW())
+                     WHERE family_id = $1`,
+                    [session.family_id]
+                );
+
+                await client.query("COMMIT");
+
+                res.setHeader("Set-Cookie", clearRefreshCookie());
+
+                return res.status(401).json({
+                    success: false,
+                    message: "Refresh session reuse detected. Please log in again."
+                });
+            }
+
+            if (new Date(session.expires_at) <= new Date()) {
+                await client.query(
+                    `UPDATE refresh_sessions
+                     SET revoked_at = NOW()
+                     WHERE family_id = $1
+                       AND revoked_at IS NULL`,
+                    [session.family_id]
+                );
+
+                await client.query("COMMIT");
+
+                res.setHeader("Set-Cookie", clearRefreshCookie());
+
+                return res.status(401).json({
+                    success: false,
+                    message: "Refresh session expired. Please log in again."
+                });
+            }
+
+            const newRefreshToken = createRefreshToken();
+            const newTokenHash = hashRefreshToken(newRefreshToken);
+
+            await client.query(
+                `UPDATE refresh_sessions
+                 SET revoked_at = NOW(),
+                     replaced_by_hash = $1
+                 WHERE id = $2`,
+                [
+                    newTokenHash,
+                    session.id
+                ]
+            );
+
+            await client.query(
+                `INSERT INTO refresh_sessions
+                    (user_id, family_id, token_hash, expires_at)
+                 VALUES (
+                    $1,
+                    $2,
+                    $3,
+                    NOW() + INTERVAL '30 days'
+                 )`,
+                [
+                    session.user_id,
+                    session.family_id,
+                    newTokenHash
+                ]
+            );
+
+            await client.query("COMMIT");
+
+            const newAccessToken = createAccessToken(
+                session.user_id
+            );
+
+            res.setHeader(
+                "Set-Cookie",
+                createRefreshCookie(newRefreshToken)
+            );
+
+            return res.json({
+                success: true,
+                token: newAccessToken,
+                expiresIn: "1h"
+            });
+
+        } catch (error) {
+            await client.query("ROLLBACK");
+
+            console.error("Token refresh error:", error.message);
+
+            return res.status(500).json({
+                success: false,
+                message: "Could not refresh your session."
+            });
+
+        } finally {
+            client.release();
+        }
+    }
+);
+
+// =====================================
+// Server-side Logout
+// =====================================
+
+app.post("/api/auth/logout", async (req, res) => {
+
+    if (!validateSameOrigin(req, res)) {
+        return;
+    }
+
+    const refreshToken = getRefreshCookie(req);
+
+    try {
+        if (refreshToken) {
+            const tokenHash = hashRefreshToken(refreshToken);
+
+            await pool.query(
+                `UPDATE refresh_sessions
+                 SET revoked_at = COALESCE(revoked_at, NOW())
+                 WHERE token_hash = $1`,
+                [tokenHash]
+            );
+        }
+
+        res.setHeader("Set-Cookie", clearRefreshCookie());
+
+        return res.json({
+            success: true,
+            message: "Logged out successfully."
+        });
+
+    } catch (error) {
+        console.error("Logout error:", error.message);
+
+        res.setHeader("Set-Cookie", clearRefreshCookie());
+
+        return res.status(500).json({
+            success: false,
+            message: "Could not complete server logout."
+        });
+    }
+});
 
 // =====================================
 // Get Logged-in User Profile
