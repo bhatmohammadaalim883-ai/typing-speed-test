@@ -6,24 +6,13 @@
 const API_URL = "";
 
 // ======================================
-// AUTHENTICATION STORAGE
+// CHECK SHARED AUTHENTICATION SYSTEM
 // ======================================
 
-function getAuthToken() {
-    const token =
-        localStorage.getItem("typemaster_token") ||
-        sessionStorage.getItem("typemaster_token");
-
-    if (token) {
-        localStorage.setItem("typemaster_token", token);
-    }
-
-    return token;
-}
-
-function clearAuthToken() {
-    localStorage.removeItem("typemaster_token");
-    sessionStorage.removeItem("typemaster_token");
+if (!window.TypeMasterAuth) {
+    throw new Error(
+        "TypeMasterAuth is missing. Load auth.js before dashboard.js."
+    );
 }
 
 // ======================================
@@ -48,35 +37,32 @@ document.addEventListener("DOMContentLoaded", () => {
 
 async function loadDashboard() {
 
-    const token = getAuthToken();
-
-    if (!token) {
-        window.location.href = "account.html";
-        return;
-    }
-
     try {
 
-        const userResponse = await fetch(`${API_URL}/api/auth/me`, {
-            headers: {
-                Authorization: `Bearer ${token}`
+        // Automatically refresh the access token when necessary.
+        const userResponse = await TypeMasterAuth.authFetch(
+            `${API_URL}/api/auth/me`,
+            {
+                method: "GET"
             }
-        });
+        );
 
         if (userResponse.status === 401) {
-            logout();
+            window.location.replace("account.html");
             return;
         }
 
         const userData = await userResponse.json();
 
         if (!userResponse.ok || !userData.success) {
-            throw new Error("Could not load user profile.");
+            throw new Error(
+                userData.message || "Could not load user profile."
+            );
         }
 
         displayUser(userData.user);
 
-        await loadTypingStatistics(token);
+        await loadTypingStatistics();
 
     } catch (error) {
 
@@ -98,12 +84,22 @@ function displayUser(user) {
 
     const username = user.username || "User";
 
-    document.getElementById("username").textContent = username;
+    const usernameElement = document.getElementById("username");
+    const welcomeElement = document.getElementById("welcomeName");
+    const avatarElement = document.getElementById("userAvatar");
 
-    document.getElementById("welcomeName").textContent = username;
+    if (usernameElement) {
+        usernameElement.textContent = username;
+    }
 
-    document.getElementById("userAvatar").textContent =
-        username.charAt(0).toUpperCase();
+    if (welcomeElement) {
+        welcomeElement.textContent = username;
+    }
+
+    if (avatarElement) {
+        avatarElement.textContent =
+            username.charAt(0).toUpperCase();
+    }
 
 }
 
@@ -111,28 +107,28 @@ function displayUser(user) {
 // LOAD TYPING STATISTICS
 // ======================================
 
-async function loadTypingStatistics(token) {
+async function loadTypingStatistics() {
 
     try {
 
-        const response = await fetch(
+        const response = await TypeMasterAuth.authFetch(
             `${API_URL}/api/typing-tests/stats`,
             {
-                headers: {
-                    Authorization: `Bearer ${token}`
-                }
+                method: "GET"
             }
         );
 
         if (response.status === 401) {
-            logout();
+            window.location.replace("account.html");
             return;
         }
 
         const data = await response.json();
 
         if (!response.ok || !data.success) {
-            throw new Error("Could not retrieve typing statistics.");
+            throw new Error(
+                data.message || "Could not retrieve typing statistics."
+            );
         }
 
         displayStatistics(data.stats);
@@ -161,15 +157,28 @@ function displayStatistics(stats) {
     const averageWpm = Number(stats.average_wpm) || 0;
     const averageAccuracy = Number(stats.average_accuracy) || 0;
 
-    document.getElementById("totalTests").textContent = totalTests;
+    const totalTestsElement = document.getElementById("totalTests");
+    const averageWpmElement = document.getElementById("averageWpm");
+    const averageAccuracyElement =
+        document.getElementById("averageAccuracy");
+    const membershipElement = document.getElementById("membership");
 
-    document.getElementById("averageWpm").textContent =
-        averageWpm.toFixed(1);
+    if (totalTestsElement) {
+        totalTestsElement.textContent = totalTests;
+    }
 
-    document.getElementById("averageAccuracy").textContent =
-        averageAccuracy.toFixed(1) + "%";
+    if (averageWpmElement) {
+        averageWpmElement.textContent = averageWpm.toFixed(1);
+    }
 
-    document.getElementById("membership").textContent = "Free";
+    if (averageAccuracyElement) {
+        averageAccuracyElement.textContent =
+            averageAccuracy.toFixed(1) + "%";
+    }
+
+    if (membershipElement) {
+        membershipElement.textContent = "Free";
+    }
 
 }
 
@@ -182,6 +191,8 @@ function displayRecentActivity(tests) {
     const activityContainer =
         document.getElementById("recentActivity");
 
+    if (!activityContainer) return;
+
     activityContainer.replaceChildren();
 
     if (!Array.isArray(tests) || tests.length === 0) {
@@ -189,7 +200,7 @@ function displayRecentActivity(tests) {
         return;
     }
 
-    tests.forEach((test) => {
+    tests.forEach(test => {
 
         const item = document.createElement("div");
         item.className = "activity-item";
@@ -248,11 +259,9 @@ function showActivityMessage(message) {
 // LOGOUT
 // ======================================
 
-function logout() {
+async function logout() {
 
-    clearAuthToken();
-
-    window.location.href = "account.html";
+    await TypeMasterAuth.logout();
 
 }
 
