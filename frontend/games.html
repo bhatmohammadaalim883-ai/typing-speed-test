@@ -161,6 +161,7 @@
 
     if (logoutButton) {
         logoutButton.addEventListener("click", () => {
+            localStorage.removeItem("typemaster_token");
             sessionStorage.removeItem("typemaster_token");
             window.location.href = "account.html";
         });
@@ -169,4 +170,3 @@
 
 </body>
 </html>
-```
