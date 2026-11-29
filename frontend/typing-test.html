@@ -5,16 +5,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#0B1020">
+
     <title>Typing Test | TypeMaster</title>
+
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="dashboard.css">
     <link rel="stylesheet" href="typing-test.css">
 </head>
+
 <body>
 
 <div class="dashboard-container">
 
     <aside class="sidebar">
+
         <div class="logo">TypeMaster</div>
 
         <nav>
@@ -29,6 +33,7 @@
         </nav>
 
         <button id="logoutBtn" class="logout-btn">Logout</button>
+
     </aside>
 
     <main class="main-content">
@@ -92,6 +97,7 @@
             <section class="test-card">
 
                 <div class="stats">
+
                     <div class="stat">
                         <span id="timer">60</span>
                         <small>Seconds</small>
@@ -111,6 +117,7 @@
                         <span id="errors">0</span>
                         <small>Errors</small>
                     </div>
+
                 </div>
 
                 <div id="textDisplay" class="text-display">
@@ -139,6 +146,7 @@
             </p>
 
         </div>
+
     </main>
 
 </div>
@@ -151,8 +159,7 @@
 
     if (logoutButton) {
         logoutButton.addEventListener("click", () => {
-            sessionStorage.removeItem("typemaster_token");
-            window.location.href = "account.html";
+            window.TypeMasterAuth.logout();
         });
     }
 </script>
