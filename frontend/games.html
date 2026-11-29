@@ -154,6 +154,8 @@
 
 </div>
 
+<!-- Shared authentication must load before games.js -->
+<script src="auth.js"></script>
 <script src="games.js"></script>
 
 <script>
@@ -161,9 +163,7 @@
 
     if (logoutButton) {
         logoutButton.addEventListener("click", () => {
-            localStorage.removeItem("typemaster_token");
-            sessionStorage.removeItem("typemaster_token");
-            window.location.href = "account.html";
+            window.TypeMasterAuth.logout();
         });
     }
 </script>
