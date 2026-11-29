@@ -7,6 +7,27 @@
 const API_URL = "";
 
 // =============================================
+// AUTHENTICATION STORAGE
+// =============================================
+
+function getAuthToken() {
+    const token =
+        localStorage.getItem("typemaster_token") ||
+        sessionStorage.getItem("typemaster_token");
+
+    if (token) {
+        localStorage.setItem("typemaster_token", token);
+    }
+
+    return token;
+}
+
+function clearAuthToken() {
+    localStorage.removeItem("typemaster_token");
+    sessionStorage.removeItem("typemaster_token");
+}
+
+// =============================================
 // 1. SELECT HTML ELEMENTS
 // =============================================
 
@@ -197,7 +218,7 @@ function resetTest() {
 
 async function saveTypingTestResult(stats) {
 
-    const token = sessionStorage.getItem("typemaster_token");
+    const token = getAuthToken();
 
     if (!token) {
         return {
@@ -239,7 +260,7 @@ async function saveTypingTestResult(stats) {
         if (!response.ok || !data.success) {
 
             if (response.status === 401) {
-                sessionStorage.removeItem("typemaster_token");
+                clearAuthToken();
 
                 return {
                     success: false,
