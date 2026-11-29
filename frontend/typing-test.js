@@ -65,7 +65,17 @@ const elements = {
 };
 
 // ======================================
-// 4. TEST VARIABLES
+// 4. AUTHENTICATION CHECK
+// ======================================
+
+if (!window.TypeMasterAuth) {
+    throw new Error(
+        "TypeMaster authentication helper is missing. Load auth.js before typing-test.js."
+    );
+}
+
+// ======================================
+// 5. TEST VARIABLES
 // ======================================
 
 let passage = "";
@@ -77,7 +87,7 @@ let running = false;
 let completed = false;
 
 // ======================================
-// 5. WORD PASSAGE GENERATOR
+// 6. WORD PASSAGE GENERATOR
 // ======================================
 
 function makeWordPassage(count) {
@@ -119,15 +129,17 @@ function makeWordPassage(count) {
 }
 
 // ======================================
-// 6. CODE PASSAGE GENERATOR
+// 7. CODE PASSAGE GENERATOR
 // ======================================
 
 function makeCodePassage() {
+
     return "const message = 'Hello TypeMaster';\nconsole.log(message);";
+
 }
 
 // ======================================
-// 7. CHALLENGE PASSAGE GENERATOR
+// 8. CHALLENGE PASSAGE GENERATOR
 // ======================================
 
 function makeChallengePassage() {
@@ -146,7 +158,7 @@ function makeChallengePassage() {
 }
 
 // ======================================
-// 8. GET TYPING PASSAGE
+// 9. GET TYPING PASSAGE
 // ======================================
 
 function getPassage() {
@@ -172,7 +184,7 @@ function getPassage() {
 }
 
 // ======================================
-// 9. RENDER PASSAGE
+// 10. RENDER PASSAGE
 // ======================================
 
 function renderPassage(typed = "") {
@@ -201,7 +213,7 @@ function renderPassage(typed = "") {
 }
 
 // ======================================
-// 10. CALCULATE TYPING STATISTICS
+// 11. CALCULATE TYPING STATISTICS
 // ======================================
 
 function calculateStats(text, seconds) {
@@ -236,7 +248,7 @@ function calculateStats(text, seconds) {
 }
 
 // ======================================
-// 11. UPDATE TYPING STATISTICS
+// 12. UPDATE TYPING STATISTICS
 // ======================================
 
 function updateStats() {
@@ -260,7 +272,7 @@ function updateStats() {
 }
 
 // ======================================
-// 12. RESET TYPING TEST
+// 13. RESET TYPING TEST
 // ======================================
 
 function resetTest() {
@@ -295,24 +307,14 @@ function resetTest() {
 }
 
 // ======================================
-// 13. SAVE RESULT TO DATABASE
+// 14. SAVE RESULT TO DATABASE
 // ======================================
 
 async function saveResult(stats) {
 
-    if (!window.TypeMasterAuth) {
-
-        return {
-            success: false,
-            message: "Authentication system is unavailable. Please refresh the page.",
-            testId: null
-        };
-
-    }
-
     try {
 
-        const response = await TypeMasterAuth.authFetch(
+        const response = await window.TypeMasterAuth.authFetch(
             `${API_URL}/api/typing-tests`,
             {
                 method: "POST",
@@ -374,12 +376,12 @@ async function saveResult(stats) {
 }
 
 // ======================================
-// 14. COMPLETE DAILY CHALLENGE
+// 15. COMPLETE DAILY CHALLENGE
 // ======================================
 
 async function completeDailyChallenge(testId) {
 
-    if (!testId || !window.TypeMasterAuth) {
+    if (!testId) {
 
         return {
             success: false,
@@ -390,7 +392,7 @@ async function completeDailyChallenge(testId) {
 
     try {
 
-        const response = await TypeMasterAuth.authFetch(
+        const response = await window.TypeMasterAuth.authFetch(
             `${API_URL}/api/challenges/complete`,
             {
                 method: "POST",
@@ -446,7 +448,7 @@ async function completeDailyChallenge(testId) {
 }
 
 // ======================================
-// 15. FINISH TYPING TEST
+// 16. FINISH TYPING TEST
 // ======================================
 
 async function finishTest() {
@@ -533,7 +535,7 @@ async function finishTest() {
 }
 
 // ======================================
-// 16. START TYPING TEST
+// 17. START TYPING TEST
 // ======================================
 
 function startTest() {
@@ -578,7 +580,7 @@ function startTest() {
 }
 
 // ======================================
-// 17. TEST BUTTON EVENTS
+// 18. TEST BUTTON EVENTS
 // ======================================
 
 elements.start.addEventListener(
@@ -592,7 +594,7 @@ elements.reset.addEventListener(
 );
 
 // ======================================
-// 18. TYPING INPUT EVENT
+// 19. TYPING INPUT EVENT
 // ======================================
 
 elements.input.addEventListener("input", () => {
@@ -613,7 +615,7 @@ elements.input.addEventListener("input", () => {
 });
 
 // ======================================
-// 19. TEST SETTINGS EVENTS
+// 20. TEST SETTINGS EVENTS
 // ======================================
 
 [
@@ -631,7 +633,7 @@ elements.input.addEventListener("input", () => {
 });
 
 // ======================================
-// 20. CHALLENGE MODE INITIALIZATION
+// 21. CHALLENGE MODE INITIALIZATION
 // ======================================
 
 if (isChallengeMode) {
@@ -668,7 +670,7 @@ if (isChallengeMode) {
 }
 
 // ======================================
-// 21. INITIALIZE TYPEMASTER
+// 22. INITIALIZE TYPEMASTER
 // ======================================
 
 resetTest();
